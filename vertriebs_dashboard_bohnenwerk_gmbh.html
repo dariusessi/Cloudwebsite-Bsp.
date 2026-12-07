@@ -1,0 +1,727 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vertriebs-Dashboard – BohnenWerk GmbH</title>
+    <style>
+        /* ==========================================================================
+           Design-Tokens & Basis-Reset (Keine externen Abhängigkeiten)
+           ========================================================================== */
+        :root {
+            --bg-page: #ffffff;
+            --bg-card: #ffffff;
+            --bg-subtle: #faf8f6;
+            --bg-bar-track: #f1ece7;
+            --text-primary: #1c1917;
+            --text-secondary: #57534e;
+            --text-muted: #78716c;
+            --brand-primary: #4a2c18;      /* Espresso-Braun */
+            --brand-accent: #8c5230;       /* Röstkaffee-Akzent */
+            --brand-light: #f5efe9;
+            --border-color: #e7e5e4;
+            --error-bg: #fef2f2;
+            --error-border: #fecaca;
+            --error-text: #991b1b;
+            --radius-lg: 14px;
+            --radius-md: 10px;
+            --radius-sm: 6px;
+            --shadow-sm: 0 1px 3px rgba(28, 25, 23, 0.06), 0 1px 2px rgba(28, 25, 23, 0.04);
+            --shadow-md: 0 4px 12px rgba(74, 44, 24, 0.07);
+        }
+
+        *, *::before, *::after {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: var(--bg-page);
+            color: var(--text-primary);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            line-height: 1.5;
+            -webkit-font-smoothing: antialiased;
+            padding: 16px;
+        }
+
+        /* ==========================================================================
+           Layout-Container (Mobile-First, volle Breite auf Smartphones)
+           ========================================================================== */
+        .container {
+            width: 100%;
+            max-width: 960px;
+            margin: 0 auto;
+        }
+
+        /* ==========================================================================
+           Header
+           ========================================================================== */
+        .header {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            padding-bottom: 20px;
+            margin-bottom: 24px;
+            border-bottom: 2px solid var(--brand-light);
+        }
+
+        .header-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 12px;
+        }
+
+        .brand-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.85rem;
+            font-weight: 700;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+            color: var(--brand-accent);
+            margin-bottom: 4px;
+        }
+
+        .brand-icon {
+            width: 18px;
+            height: 18px;
+            flex-shrink: 0;
+        }
+
+        h1 {
+            font-size: 1.65rem;
+            font-weight: 800;
+            color: var(--brand-primary);
+            letter-spacing: -0.02em;
+            line-height: 1.2;
+        }
+
+        .btn-refresh {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            background-color: var(--bg-subtle);
+            color: var(--brand-primary);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-md);
+            padding: 10px 14px;
+            font-size: 0.9rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+            white-space: nowrap;
+            min-height: 42px;
+        }
+
+        .btn-refresh:hover {
+            background-color: var(--brand-light);
+            border-color: var(--brand-accent);
+        }
+
+        .btn-refresh:active {
+            transform: scale(0.98);
+        }
+
+        .btn-refresh:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .spin {
+            animation: spin 0.9s linear infinite;
+        }
+
+        @keyframes spin {
+            100% { transform: rotate(360deg); }
+        }
+
+        /* ==========================================================================
+           Fehlermeldung & Ladezustand
+           ========================================================================== */
+        .error-box {
+            display: none;
+            background-color: var(--error-bg);
+            border: 1px solid var(--error-border);
+            color: var(--error-text);
+            border-radius: var(--radius-lg);
+            padding: 18px 20px;
+            margin-bottom: 24px;
+        }
+
+        .error-box.visible {
+            display: block;
+        }
+
+        .error-title {
+            font-weight: 700;
+            font-size: 1.05rem;
+            margin-bottom: 6px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .error-detail {
+            font-size: 0.95rem;
+            margin-bottom: 8px;
+        }
+
+        .error-hint {
+            font-size: 0.875rem;
+            background-color: rgba(255, 255, 255, 0.75);
+            padding: 10px 12px;
+            border-radius: var(--radius-sm);
+            border: 1px solid var(--error-border);
+            color: #7f1d1d;
+        }
+
+        .loading-state {
+            text-align: center;
+            padding: 40px 16px;
+            color: var(--text-secondary);
+            font-size: 1rem;
+        }
+
+        /* ==========================================================================
+           KPI-Kacheln (3 Kacheln: Mobile 1 Spalte, Desktop 3 Spalten)
+           ========================================================================== */
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 14px;
+            margin-bottom: 32px;
+        }
+
+        .kpi-card {
+            background-color: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-lg);
+            padding: 20px;
+            box-shadow: var(--shadow-sm);
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .kpi-card::before {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background-color: var(--brand-primary);
+        }
+
+        .kpi-card:nth-child(2)::before {
+            background-color: var(--brand-accent);
+        }
+
+        .kpi-card:nth-child(3)::before {
+            background-color: #b47b56;
+        }
+
+        .kpi-label {
+            font-size: 0.92rem;
+            font-weight: 600;
+            color: var(--text-secondary);
+            margin-bottom: 8px;
+        }
+
+        .kpi-value {
+            font-size: 2rem;
+            font-weight: 800;
+            color: var(--text-primary);
+            letter-spacing: -0.02em;
+            line-height: 1.15;
+            word-break: break-word;
+        }
+
+        .kpi-sub {
+            font-size: 0.82rem;
+            color: var(--text-muted);
+            margin-top: 8px;
+        }
+
+        /* ==========================================================================
+           Status-Übersicht & Balkendiagramm
+           ========================================================================== */
+        .status-section {
+            background-color: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-lg);
+            padding: 20px;
+            box-shadow: var(--shadow-md);
+        }
+
+        .status-header {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            padding-bottom: 16px;
+            margin-bottom: 20px;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .stand-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.9rem;
+            font-weight: 600;
+            color: var(--brand-primary);
+            background-color: var(--brand-light);
+            padding: 6px 12px;
+            border-radius: var(--radius-sm);
+            align-self: flex-start;
+        }
+
+        .status-title {
+            font-size: 1.2rem;
+            font-weight: 700;
+            color: var(--text-primary);
+            margin-top: 4px;
+        }
+
+        .status-list {
+            display: flex;
+            flex-direction: column;
+            gap: 18px;
+        }
+
+        .status-item {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .status-item-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .status-name {
+            font-size: 1.02rem;
+            font-weight: 700;
+            color: var(--text-primary);
+        }
+
+        .status-metrics {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-size: 0.95rem;
+        }
+
+        .metric-count {
+            color: var(--text-secondary);
+            font-weight: 600;
+            background-color: var(--bg-subtle);
+            padding: 2px 8px;
+            border-radius: var(--radius-sm);
+            border: 1px solid var(--border-color);
+        }
+
+        .metric-sum {
+            color: var(--brand-primary);
+            font-weight: 800;
+            min-width: 85px;
+            text-align: right;
+        }
+
+        .bar-track {
+            width: 100%;
+            height: 16px;
+            background-color: var(--bg-bar-track);
+            border-radius: 999px;
+            overflow: hidden;
+        }
+
+        .bar-fill {
+            height: 100%;
+            background: linear-gradient(90deg, var(--brand-primary) 0%, var(--brand-accent) 100%);
+            border-radius: 999px;
+            min-width: 4px;
+            transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        .empty-list {
+            color: var(--text-muted);
+            font-size: 0.95rem;
+            text-align: center;
+            padding: 20px 0;
+        }
+
+        /* ==========================================================================
+           Responsive Breakpoints (Tablet & Desktop)
+           ========================================================================== */
+        @media (min-width: 640px) {
+            body {
+                padding: 28px 24px;
+            }
+
+            h1 {
+                font-size: 2rem;
+            }
+
+            .kpi-grid {
+                grid-template-columns: repeat(3, 1fr);
+                gap: 18px;
+            }
+
+            .kpi-card {
+                padding: 24px;
+            }
+
+            .kpi-value {
+                font-size: 2.25rem;
+            }
+
+            .status-section {
+                padding: 28px;
+            }
+
+            .status-header {
+                flex-direction: row-reverse;
+                justify-content: space-between;
+                align-items: center;
+            }
+        }
+    </style>
+</head>
+<body>
+    <main class="container">
+        <!-- Kopfbereich -->
+        <header class="header">
+            <div class="header-top">
+                <div>
+                    <div class="brand-badge">
+                        <!-- Inline SVG Kaffeebohne als Marken-Icon -->
+                        <svg class="brand-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <ellipse cx="12" cy="12" rx="7" ry="10" transform="rotate(25 12 12)"></ellipse>
+                            <path d="M15.5 4.5C13 8.5 11 15.5 8.5 19.5"></path>
+                        </svg>
+                        <span>BohnenWerk GmbH</span>
+                    </div>
+                    <h1>Vertriebs-Dashboard</h1>
+                </div>
+
+                <button id="refreshBtn" class="btn-refresh" type="button" aria-label="Daten aktualisieren">
+                    <svg id="refreshIcon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+                        <path d="M3 3v5h5"></path>
+                        <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"></path>
+                        <path d="M16 16h5v5"></path>
+                    </svg>
+                    <span>Aktualisieren</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- Fehlermeldungs-Container -->
+        <section id="errorBox" class="error-box" role="alert" aria-live="assertive">
+            <div class="error-title">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="12" r="10"></circle>
+                    <line x1="12" y1="8" x2="12" y2="12"></line>
+                    <line x1="12" y1="16" x2="12.01" y2="16"></line>
+                </svg>
+                <span>Die Datei „daten.json“ konnte nicht geladen werden.</span>
+            </div>
+            <p id="errorDetail" class="error-detail"></p>
+            <div id="errorHint" class="error-hint"></div>
+        </section>
+
+        <!-- Ladeanzeige -->
+        <div id="loadingState" class="loading-state">
+            Lade aktuelle Vertriebsdaten …
+        </div>
+
+        <!-- Hauptinhalt (wird sichtbar, sobald daten.json erfolgreich geladen wurde) -->
+        <div id="dashboardContent" style="display: none;">
+            <!-- Drei KPI-Kacheln -->
+            <section class="kpi-grid" aria-label="Kennzahlen-Übersicht">
+                <article class="kpi-card">
+                    <div>
+                        <div class="kpi-label">Leads offen</div>
+                        <div id="kpiLeadsOffen" class="kpi-value">0</div>
+                    </div>
+                    <div class="kpi-sub">Status: Neu, Kontaktiert, Angebot</div>
+                </article>
+
+                <article class="kpi-card">
+                    <div>
+                        <div class="kpi-label">Wert offen</div>
+                        <div id="kpiWertOffen" class="kpi-value">0 €</div>
+                    </div>
+                    <div class="kpi-sub">Gesamtwert offener Leads</div>
+                </article>
+
+                <article class="kpi-card">
+                    <div>
+                        <div class="kpi-label">Angebote</div>
+                        <div id="kpiAngebote" class="kpi-value">0</div>
+                    </div>
+                    <div class="kpi-sub">Aktive Leads im Status Angebot</div>
+                </article>
+            </section>
+
+            <!-- Status-Übersicht mit Stand und Balken -->
+            <section class="status-section" aria-label="Status-Übersicht">
+                <div class="status-header">
+                    <div class="stand-badge">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <circle cx="12" cy="12" r="10"></circle>
+                            <polyline points="12 6 12 12 16 14"></polyline>
+                        </svg>
+                        <span>Stand der Daten: <strong id="dataStand">–</strong></span>
+                    </div>
+                    <h2 class="status-title">Status-Übersicht</h2>
+                </div>
+
+                <div id="statusList" class="status-list"></div>
+            </section>
+        </div>
+    </main>
+
+    <script>
+        (function () {
+            'use strict';
+
+            // DOM-Referenzen
+            const refreshBtn = document.getElementById('refreshBtn');
+            const refreshIcon = document.getElementById('refreshIcon');
+            const errorBox = document.getElementById('errorBox');
+            const errorDetail = document.getElementById('errorDetail');
+            const errorHint = document.getElementById('errorHint');
+            const loadingState = document.getElementById('loadingState');
+            const dashboardContent = document.getElementById('dashboardContent');
+
+            const kpiLeadsOffen = document.getElementById('kpiLeadsOffen');
+            const kpiWertOffen = document.getElementById('kpiWertOffen');
+            const kpiAngebote = document.getElementById('kpiAngebote');
+            const dataStand = document.getElementById('dataStand');
+            const statusList = document.getElementById('statusList');
+
+            // Deutsche Zahlenformatierer (Ganzzahlen & Euro ohne Nachkommastellen)
+            const numberFormatter = new Intl.NumberFormat('de-DE', {
+                maximumFractionDigits: 0
+            });
+
+            const currencyFormatter = new Intl.NumberFormat('de-DE', {
+                style: 'currency',
+                currency: 'EUR',
+                minimumFractionDigits: 0,
+                maximumFractionDigits: 0
+            });
+
+            /**
+             * Zeigt eine verständliche deutsche Fehlermeldung an.
+             */
+            function showError(message, hintText) {
+                loadingState.style.display = 'none';
+                dashboardContent.style.display = 'none';
+                errorDetail.textContent = message;
+                errorHint.textContent = hintText;
+                errorBox.classList.add('visible');
+            }
+
+            /**
+             * Blendet die Fehlermeldung aus.
+             */
+            function hideError() {
+                errorBox.classList.remove('visible');
+            }
+
+            /**
+             * Prüft und verarbeitet die geladenen JSON-Daten und aktualisiert die Oberfläche.
+             */
+            function renderDashboard(data) {
+                if (!data || typeof data !== 'object' || !Array.isArray(data.status)) {
+                    throw new Error('Die Struktur von daten.json ist ungültig (erwartet wird ein Objekt mit "stand" und einer Liste "status").');
+                }
+
+                // 1. Stand der Daten anzeigen
+                const standText = (typeof data.stand === 'string' && data.stand.trim() !== '')
+                    ? data.stand.trim()
+                    : 'Unbekannt';
+                dataStand.textContent = standText;
+
+                // 2. Relevante Status-Namen für die Kacheln (Groß-/Kleinschreibung tolerieren)
+                const offeneStatusSet = new Set(['neu', 'kontaktiert', 'angebot']);
+
+                let leadsOffenSum = 0;
+                let wertOffenSum = 0;
+                let angeboteCount = 0;
+
+                // Einträge normalisieren
+                const normalizedEntries = data.status.map(function (entry) {
+                    const statusName = (entry && entry.Status !== undefined && entry.Status !== null)
+                        ? String(entry.Status).trim()
+                        : 'Ohne Status';
+                    const count = Number(entry && entry.count_Name) || 0;
+                    const sum = Number(entry && entry.sum_Wert) || 0;
+
+                    const key = statusName.toLowerCase();
+                    if (offeneStatusSet.has(key)) {
+                        leadsOffenSum += count;
+                        wertOffenSum += sum;
+                    }
+                    if (key === 'angebot') {
+                        angeboteCount += count;
+                    }
+
+                    return {
+                        status: statusName,
+                        count: count,
+                        sum: sum
+                    };
+                });
+
+                // 3. KPI-Kacheln befüllen
+                kpiLeadsOffen.textContent = numberFormatter.format(leadsOffenSum);
+                kpiWertOffen.textContent = currencyFormatter.format(wertOffenSum);
+                kpiAngebote.textContent = numberFormatter.format(angeboteCount);
+
+                // 4. Balkendiagramm je Status rendern
+                statusList.innerHTML = '';
+
+                if (normalizedEntries.length === 0) {
+                    const emptyMsg = document.createElement('div');
+                    emptyMsg.className = 'empty-list';
+                    emptyMsg.textContent = 'Keine Status-Einträge in daten.json vorhanden.';
+                    statusList.appendChild(emptyMsg);
+                } else {
+                    // Maximalwert für proportionale Balkenlänge ermitteln (primär sum_Wert, Fallback count_Name)
+                    const maxSum = Math.max.apply(null, normalizedEntries.map(function (item) {
+                        return Math.max(0, item.sum);
+                    }));
+                    const maxCount = Math.max.apply(null, normalizedEntries.map(function (item) {
+                        return Math.max(0, item.count);
+                    }));
+
+                    normalizedEntries.forEach(function (item) {
+                        let percentage = 0;
+                        if (maxSum > 0) {
+                            percentage = (Math.max(0, item.sum) / maxSum) * 100;
+                        } else if (maxCount > 0) {
+                            percentage = (Math.max(0, item.count) / maxCount) * 100;
+                        }
+
+                        const itemEl = document.createElement('div');
+                        itemEl.className = 'status-item';
+
+                        const topRow = document.createElement('div');
+                        topRow.className = 'status-item-top';
+
+                        const nameEl = document.createElement('span');
+                        nameEl.className = 'status-name';
+                        nameEl.textContent = item.status;
+
+                        const metricsEl = document.createElement('div');
+                        metricsEl.className = 'status-metrics';
+
+                        const countEl = document.createElement('span');
+                        countEl.className = 'metric-count';
+                        countEl.textContent = numberFormatter.format(item.count) + (item.count === 1 ? ' Lead' : ' Leads');
+
+                        const sumEl = document.createElement('span');
+                        sumEl.className = 'metric-sum';
+                        sumEl.textContent = currencyFormatter.format(item.sum);
+
+                        metricsEl.appendChild(countEl);
+                        metricsEl.appendChild(sumEl);
+
+                        topRow.appendChild(nameEl);
+                        topRow.appendChild(metricsEl);
+
+                        const trackEl = document.createElement('div');
+                        trackEl.className = 'bar-track';
+                        trackEl.setAttribute('role', 'progressbar');
+                        trackEl.setAttribute('aria-label', item.status + ': ' + currencyFormatter.format(item.sum));
+                        trackEl.setAttribute('aria-valuenow', Math.round(percentage));
+                        trackEl.setAttribute('aria-valuemin', '0');
+                        trackEl.setAttribute('aria-valuemax', '100');
+
+                        const fillEl = document.createElement('div');
+                        fillEl.className = 'bar-fill';
+                        fillEl.style.width = percentage.toFixed(1) + '%';
+
+                        trackEl.appendChild(fillEl);
+
+                        itemEl.appendChild(topRow);
+                        itemEl.appendChild(trackEl);
+
+                        statusList.appendChild(itemEl);
+                    });
+                }
+
+                // Ansicht umschalten
+                hideError();
+                loadingState.style.display = 'none';
+                dashboardContent.style.display = 'block';
+            }
+
+            /**
+             * Lädt daten.json frisch vom Server (ohne Zwischenspeicher).
+             */
+            async function loadDashboardData() {
+                refreshBtn.disabled = true;
+                refreshIcon.classList.add('spin');
+
+                try {
+                    const url = 'daten.json?t=' + Date.now();
+                    const response = await fetch(url, {
+                        method: 'GET',
+                        cache: 'no-store',
+                        headers: {
+                            'Cache-Control': 'no-cache, no-store, must-revalidate',
+                            'Pragma': 'no-cache'
+                        }
+                    });
+
+                    if (!response.ok) {
+                        throw new Error('HTTP-Fehler ' + response.status + ' (' + (response.statusText || 'Datei nicht gefunden') + ').');
+                    }
+
+                    let jsonData;
+                    try {
+                        jsonData = await response.json();
+                    } catch (parseErr) {
+                        throw new Error('Die Datei „daten.json“ enthält kein gültiges JSON-Format.');
+                    }
+
+                    renderDashboard(jsonData);
+                } catch (err) {
+                    const isFileProtocol = window.location.protocol === 'file:';
+                    const detailMsg = (err && err.message)
+                        ? 'Ursache: ' + err.message
+                        : 'Es ist ein unbekannter Netzwerk- oder Dateifehler aufgetreten.';
+
+                    const hintMsg = isFileProtocol
+                        ? 'Hinweis: Sie haben diese Datei direkt über das lokale Dateisystem (file://) geöffnet. Aus Sicherheitsgründen blockieren Browser dabei das Nachladen von „daten.json“. Bitte öffnen Sie das Dashboard über einen Webserver (http:// oder https://) und stellen Sie sicher, dass „daten.json“ im selben Ordner liegt.'
+                        : 'Hinweis: Bitte prüfen Sie, ob die Datei „daten.json“ im selben Ordner wie „dashboard.html“ liegt, lesbar ist und gültiges JSON enthält.';
+
+                    showError(detailMsg, hintMsg);
+                } finally {
+                    refreshBtn.disabled = false;
+                    refreshIcon.classList.remove('spin');
+                }
+            }
+
+            // Event-Listener für manuellen Refresh & initiales Laden beim Öffnen
+            refreshBtn.addEventListener('click', loadDashboardData);
+            window.addEventListener('DOMContentLoaded', loadDashboardData);
+        })();
+    </script>
+</body>
+</html>
